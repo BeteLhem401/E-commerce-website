@@ -1,50 +1,52 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
-import api from '../services/api';
+import { createContext, useState, useEffect, useContext } from 'react';
+import { CONFIG } from '../config';
+import authService from '../services/auth.service';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const checkLoggedIn = async () => {
-      const token = localStorage.getItem('token');
+    const initAuth = async () => {
+      const token = localStorage.getItem(CONFIG.AUTH_TOKEN_KEY);
       if (token) {
         try {
-          const res = await api.get('/auth/me');
-          setUser(res.data.user);
-        } catch (err) {
-          localStorage.removeItem('token');
-          setUser(null);
+          const userData = await authService.getMe();
+          setUser(userData.user);
+        } catch (error) {
+          console.error('Auth initialization failed', error);
+          localStorage.removeItem(CONFIG.AUTH_TOKEN_KEY);
         }
       }
       setLoading(false);
     };
-    checkLoggedIn();
+    initAuth();
   }, []);
 
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
-    localStorage.setItem('token', res.data.token);
-    setUser(res.data.user);
-    return res.data;
+  const login = async (credentials) => {
+    const data = await authService.login(credentials);
+    localStorage.setItem(CONFIG.AUTH_TOKEN_KEY, data.token);
+    setUser(data.user);
+    return data;
   };
 
   const register = async (userData) => {
-    const res = await api.post('/auth/register', userData);
-    localStorage.setItem('token', res.data.token);
-    setUser(res.data.user);
-    return res.data;
+    const data = await authService.register(userData);
+    localStorage.setItem(CONFIG.AUTH_TOKEN_KEY, data.token);
+    setUser(data.user);
+    return data;
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
+    localStorage.removeItem(CONFIG.AUTH_TOKEN_KEY);
+    localStorage.removeItem(CONFIG.USER_INFO_KEY);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );
